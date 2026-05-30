@@ -1,0 +1,531 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<title>WORDL-F**K</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Space+Mono:wght@400;700&display=swap');
+
+  :root {
+    --bg: #f4f1e8;
+    --surface: #ffffff;
+    --border: #d0cbbf;
+    --correct: #b5a642;
+    --present: #c0392b;
+    --absent: #d0cbbf;
+    --text: #1a1a1a;
+    --muted: #999;
+    --accent: #9a7f10;
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    height: 100%;
+    overflow: hidden;
+  }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    padding-top: calc(var(--safe-top) + 12px);
+    padding-bottom: calc(var(--safe-bottom) + 12px);
+    padding-left: 12px;
+    padding-right: 12px;
+    background-image:
+      radial-gradient(ellipse at 20% 20%, rgba(181,166,66,0.08) 0%, transparent 50%),
+      radial-gradient(ellipse at 80% 80%, rgba(192,57,43,0.06) 0%, transparent 50%);
+  }
+
+  header {
+    text-align: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 10px;
+    margin-bottom: 10px;
+    width: 100%;
+    flex-shrink: 0;
+  }
+
+  h1 {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2rem, 8vw, 3.2rem);
+    letter-spacing: 0.12em;
+    color: #6b6240;
+    line-height: 1;
+  }
+
+  .subtitle {
+    font-size: clamp(0.5rem, 2vw, 0.62rem);
+    color: var(--muted);
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    margin-top: 2px;
+  }
+
+  #message {
+    height: 24px;
+    text-align: center;
+    font-size: clamp(0.6rem, 2.5vw, 0.75rem);
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    color: var(--accent);
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #message.error { color: #c0392b; }
+
+  .legend {
+    display: flex;
+    gap: 12px;
+    font-size: clamp(0.48rem, 1.8vw, 0.58rem);
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    flex-shrink: 0;
+  }
+
+  .legend-item { display: flex; align-items: center; gap: 5px; }
+  .legend-dot { width: 9px; height: 9px; border-radius: 2px; }
+  .legend-dot.correct { background: var(--correct); }
+  .legend-dot.present { background: var(--present); }
+  .legend-dot.absent  { background: #aaa; }
+
+  /* Board: fills available vertical space between header and keyboard */
+  #board {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(4px, 1.2vw, 8px);
+    flex: 1;
+    justify-content: center;
+    margin-bottom: 10px;
+  }
+
+  .row {
+    display: flex;
+    gap: clamp(4px, 1.2vw, 8px);
+    justify-content: center;
+  }
+
+  .tile {
+    /* Size tiles to fit 4 across with gaps, capped at 72px */
+    width: clamp(52px, min(17vw, 17vh), 72px);
+    height: clamp(52px, min(17vw, 17vh), 72px);
+    border: 2px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.6rem, 6vw, 2.2rem);
+    letter-spacing: 0.05em;
+    color: var(--text);
+    background: var(--surface);
+    transition: border-color 0.1s;
+    user-select: none;
+  }
+
+  .tile.filled { border-color: #888; animation: pop 0.1s ease; }
+  .tile.correct { background: var(--correct); border-color: var(--correct); color: #fff; animation: flip 0.4s ease forwards; }
+  .tile.present { background: var(--present); border-color: var(--present); color: #fff; animation: flip 0.4s ease forwards; }
+  .tile.absent  { background: var(--absent); border-color: var(--absent); color: var(--muted); animation: flip 0.4s ease forwards; }
+  .tile.shake   { animation: shake 0.4s ease; }
+  .tile.bounce  { animation: bounce 0.4s ease; }
+
+  @keyframes pop {
+    0%   { transform: scale(1); }
+    50%  { transform: scale(1.1); }
+    100% { transform: scale(1); }
+  }
+  @keyframes flip {
+    0%   { transform: rotateX(0deg); }
+    50%  { transform: rotateX(90deg); }
+    100% { transform: rotateX(0deg); }
+  }
+  @keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    20% { transform: translateX(-6px); }
+    40% { transform: translateX(6px); }
+    60% { transform: translateX(-4px); }
+    80% { transform: translateX(4px); }
+  }
+  @keyframes bounce {
+    0%, 100% { transform: translateY(0); }
+    50%       { transform: translateY(-14px); }
+  }
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+  /* Keyboard pinned to bottom */
+  #keyboard {
+    display: flex;
+    flex-direction: column;
+    gap: clamp(4px, 1.2vw, 7px);
+    width: 100%;
+    max-width: 500px;
+    flex-shrink: 0;
+  }
+
+  .kb-row {
+    display: flex;
+    justify-content: center;
+    gap: clamp(3px, 1vw, 6px);
+  }
+
+  .key {
+    height: clamp(42px, 10vw, 56px);
+    border: none;
+    border-radius: 5px;
+    background: #ddd8cc;
+    color: var(--text);
+    font-family: 'Space Mono', monospace;
+    font-size: clamp(0.58rem, 2vw, 0.76rem);
+    font-weight: 700;
+    cursor: pointer;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+    flex: 1;
+    max-width: clamp(30px, 9vw, 44px);
+    touch-action: manipulation;
+    user-select: none;
+    transition: filter 0.15s;
+  }
+
+  .key.wide {
+    max-width: clamp(44px, 13vw, 62px);
+    font-size: clamp(0.5rem, 1.6vw, 0.64rem);
+  }
+
+  .key:active { filter: brightness(0.85); }
+  .key.correct { background: var(--correct); color: #fff; }
+  .key.present { background: var(--present); color: #fff; }
+  .key.absent  { background: #b0aa9f; color: #fff; }
+
+  /* Result overlay */
+  #result-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(244,241,232,0.96);
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+    flex-direction: column;
+    gap: 18px;
+    text-align: center;
+    padding: 30px;
+    padding-bottom: calc(var(--safe-bottom) + 30px);
+  }
+
+  #result-overlay.show { display: flex; animation: fadeIn 0.4s ease; }
+
+  .result-title {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(2.8rem, 12vw, 4.5rem);
+    letter-spacing: 0.1em;
+    line-height: 1;
+  }
+
+  .result-title.win  { color: var(--accent); }
+  .result-title.lose { color: var(--present); }
+
+  .result-word {
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.6rem, 7vw, 2.4rem);
+    letter-spacing: 0.2em;
+    color: var(--text);
+    opacity: 0.8;
+  }
+
+  .result-sub {
+    font-size: clamp(0.6rem, 2.5vw, 0.72rem);
+    color: var(--muted);
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+  }
+
+  #play-again {
+    margin-top: 8px;
+    padding: 14px 40px;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 5px;
+    font-family: 'Bebas Neue', sans-serif;
+    font-size: clamp(1.2rem, 5vw, 1.5rem);
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  #play-again:active { filter: brightness(0.9); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>WORDL-F**K</h1>
+  <div class="subtitle">Guess the 4-letter word &bull; 6 tries</div>
+</header>
+
+<div id="message"></div>
+
+<div class="legend">
+  <div class="legend-item"><div class="legend-dot correct"></div>right spot</div>
+  <div class="legend-item"><div class="legend-dot present"></div>wrong spot</div>
+  <div class="legend-item"><div class="legend-dot absent"></div>not in word</div>
+</div>
+
+<div id="board"></div>
+
+<div id="keyboard">
+  <div class="kb-row" id="row1"></div>
+  <div class="kb-row" id="row2"></div>
+  <div class="kb-row" id="row3"></div>
+</div>
+
+<div id="result-overlay">
+  <div class="result-title" id="result-title"></div>
+  <div class="result-sub" id="result-sub"></div>
+  <div class="result-word" id="result-word"></div>
+  <button id="play-again">PLAY AGAIN</button>
+</div>
+
+<script>
+const WORDS = [
+  "SHIT","DAMN","HELL","CRAP","DICK","COCK","PISS","TITS","ARSE","SLUT",
+  "TWAT","PRICK","FRIG","DUMB","CUNT","HORE","CRUD","BRAT","BUNG","DRAT",
+  "SHAT","SLAG","SKAG","SMEG","SPAZ","TURD","WANK","WHIZ","BUTT","FART",
+  "CUSS","NUTS","SNOT","PUTZ","DITZ","GOON","HONK","HACK","JERK","CLOD",
+  "FUCK","GUFF"
+];
+
+const KB_ROWS = [
+  ["Q","W","E","R","T","Y","U","I","O","P"],
+  ["A","S","D","F","G","H","J","K","L"],
+  ["ENTER","Z","X","C","V","B","N","M","DEL"]
+];
+
+let target, currentRow, currentCol, gameOver, guessedLetters;
+
+function pickWord() {
+  return WORDS[Math.floor(Math.random() * WORDS.length)];
+}
+
+function init() {
+  target = pickWord();
+  currentRow = 0;
+  currentCol = 0;
+  gameOver = false;
+  guessedLetters = {};
+  buildBoard();
+  buildKeyboard();
+  setMessage("");
+  document.getElementById("result-overlay").classList.remove("show");
+}
+
+function buildBoard() {
+  const board = document.getElementById("board");
+  board.innerHTML = "";
+  for (let r = 0; r < 6; r++) {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.id = "row-" + r;
+    for (let c = 0; c < 4; c++) {
+      const tile = document.createElement("div");
+      tile.className = "tile";
+      tile.id = `tile-${r}-${c}`;
+      row.appendChild(tile);
+    }
+    board.appendChild(row);
+  }
+}
+
+function buildKeyboard() {
+  KB_ROWS.forEach((keys, i) => {
+    const row = document.getElementById("row" + (i + 1));
+    row.innerHTML = "";
+    keys.forEach(k => {
+      const btn = document.createElement("button");
+      btn.className = "key" + (k.length > 1 ? " wide" : "");
+      btn.id = "key-" + k;
+      btn.textContent = k === "DEL" ? "⌫" : k;
+      btn.addEventListener("click", () => handleKey(k));
+      row.appendChild(btn);
+    });
+  });
+}
+
+function setMessage(msg, isError = false) {
+  const el = document.getElementById("message");
+  el.textContent = msg;
+  el.className = isError ? "error" : "";
+}
+
+function getTile(r, c) {
+  return document.getElementById(`tile-${r}-${c}`);
+}
+
+function handleKey(key) {
+  if (gameOver) return;
+  if (key === "ENTER") submitGuess();
+  else if (key === "DEL" || key === "BACKSPACE") deleteLetter();
+  else if (/^[A-Z]$/.test(key)) addLetter(key);
+}
+
+function addLetter(letter) {
+  if (currentCol >= 4) return;
+  const tile = getTile(currentRow, currentCol);
+  tile.textContent = letter;
+  tile.classList.add("filled");
+  currentCol++;
+}
+
+function deleteLetter() {
+  if (currentCol <= 0) return;
+  currentCol--;
+  const tile = getTile(currentRow, currentCol);
+  tile.textContent = "";
+  tile.classList.remove("filled");
+}
+
+function getCurrentGuess() {
+  let word = "";
+  for (let c = 0; c < 4; c++) word += getTile(currentRow, c).textContent;
+  return word;
+}
+
+function submitGuess() {
+  if (currentCol < 4) {
+    shakeRow(currentRow);
+    setMessage("Not enough letters", true);
+    setTimeout(() => setMessage(""), 1500);
+    return;
+  }
+  const guess = getCurrentGuess();
+  if (!WORDS.includes(guess)) {
+    shakeRow(currentRow);
+    setMessage("Not in word list", true);
+    setTimeout(() => setMessage(""), 1500);
+    return;
+  }
+  revealRow(currentRow, guess);
+}
+
+function revealRow(row, guess) {
+  const result = evaluate(guess, target);
+  result.forEach((state, c) => {
+    const tile = getTile(row, c);
+    const letter = guess[c];
+    setTimeout(() => {
+      tile.classList.remove("filled");
+      tile.classList.add(state);
+      const current = guessedLetters[letter];
+      const priority = { correct: 3, present: 2, absent: 1 };
+      if (!current || priority[state] > priority[current]) {
+        guessedLetters[letter] = state;
+        const keyEl = document.getElementById("key-" + letter);
+        if (keyEl) keyEl.className = "key " + state;
+      }
+    }, c * 120);
+  });
+
+  setTimeout(() => {
+    if (guess === target) {
+      gameOver = true;
+      bounceRow(row);
+      setTimeout(() => showResult(true, row + 1), 500);
+    } else if (row >= 5) {
+      gameOver = true;
+      setTimeout(() => showResult(false, 0), 400);
+    } else {
+      currentRow++;
+      currentCol = 0;
+      setMessage("");
+    }
+  }, 4 * 120 + 200);
+}
+
+function evaluate(guess, target) {
+  const result = Array(4).fill("absent");
+  const targetArr = target.split("");
+  const guessArr = guess.split("");
+  const used = Array(4).fill(false);
+  for (let i = 0; i < 4; i++) {
+    if (guessArr[i] === targetArr[i]) {
+      result[i] = "correct"; used[i] = true; guessArr[i] = null;
+    }
+  }
+  for (let i = 0; i < 4; i++) {
+    if (result[i] === "correct") continue;
+    for (let j = 0; j < 4; j++) {
+      if (!used[j] && guessArr[i] === targetArr[j]) {
+        result[i] = "present"; used[j] = true; break;
+      }
+    }
+  }
+  return result;
+}
+
+function shakeRow(row) {
+  document.getElementById("row-" + row).querySelectorAll(".tile").forEach(t => {
+    t.classList.add("shake");
+    t.addEventListener("animationend", () => t.classList.remove("shake"), { once: true });
+  });
+}
+
+function bounceRow(row) {
+  for (let c = 0; c < 4; c++) {
+    setTimeout(() => {
+      const tile = getTile(row, c);
+      tile.classList.add("bounce");
+      tile.addEventListener("animationend", () => tile.classList.remove("bounce"), { once: true });
+    }, c * 80);
+  }
+}
+
+function showResult(win, guessCount) {
+  const overlay = document.getElementById("result-overlay");
+  const title   = document.getElementById("result-title");
+  const sub     = document.getElementById("result-sub");
+  const wordEl  = document.getElementById("result-word");
+  const wins  = ["HOLY SHIT","NAILED IT","DAMN RIGHT","HELL YEAH","F*CK YES"];
+  const loses = ["OH CRAP","DAMN IT","WHAT THE F*CK","WELL SHIT"];
+  if (win) {
+    title.textContent = wins[Math.floor(Math.random() * wins.length)];
+    title.className = "result-title win";
+    sub.textContent = `Solved in ${guessCount} guess${guessCount === 1 ? "" : "es"}`;
+  } else {
+    title.textContent = loses[Math.floor(Math.random() * loses.length)];
+    title.className = "result-title lose";
+    sub.textContent = "The word was";
+  }
+  wordEl.textContent = target;
+  overlay.classList.add("show");
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey) return;
+  const key = e.key.toUpperCase();
+  if (key === "ENTER") handleKey("ENTER");
+  else if (key === "BACKSPACE") handleKey("BACKSPACE");
+  else if (/^[A-Z]$/.test(key)) handleKey(key);
+});
+
+document.getElementById("play-again").addEventListener("click", init);
+
+init();
+</script>
+</body>
+</html>
