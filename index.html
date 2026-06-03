@@ -19,10 +19,10 @@
     --text: #1a1a1a;
     --muted: #999;
     --accent: #9a7f10;
+    --tile-size: 56px;
   }
 
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
-
   html, body { width: 100%; }
 
   body {
@@ -36,7 +36,6 @@
     background-image:
       radial-gradient(ellipse at 20% 20%, rgba(181,166,66,0.08) 0%, transparent 50%),
       radial-gradient(ellipse at 80% 80%, rgba(192,57,43,0.06) 0%, transparent 50%);
-    /* height set by JS */
   }
 
   header {
@@ -113,18 +112,18 @@
   }
 
   .tile {
-    /* sized by JS to fit available space */
-    width: var(--tile-size, 56px);
-    height: var(--tile-size, 56px);
+    width: var(--tile-size);
+    height: var(--tile-size);
     border: 2px solid var(--border);
     display: flex;
     align-items: center;
     justify-content: center;
     font-family: 'Bebas Neue', sans-serif;
-    font-size: calc(var(--tile-size, 56px) * 0.55);
+    font-size: calc(var(--tile-size) * 0.55);
     color: var(--text);
     background: var(--surface);
     user-select: none;
+    transition: width 0.2s, height 0.2s;
   }
 
   .tile.filled { border-color: #888; animation: pop 0.1s ease; }
@@ -147,7 +146,7 @@
     width: 100%;
     max-width: 500px;
     flex-shrink: 0;
-    padding: 0 6px 0;
+    padding: 0 6px;
   }
 
   .kb-row {
@@ -236,7 +235,7 @@
 
 <header>
   <h1>WORDL-F**K</h1>
-  <div class="subtitle">Guess the 4-letter word &bull; 6 tries</div>
+  <div class="subtitle" id="subtitle">Guess the word &bull; 6 tries</div>
 </header>
 
 <div id="message"></div>
@@ -263,38 +262,19 @@
 </div>
 
 <script>
-// Use window.innerHeight — the only reliable way to get the true visible
-// viewport on Safari mobile (excludes the browser chrome/toolbar).
-function resize() {
-  const h = window.innerHeight;
-  document.body.style.height = h + 'px';
-
-  // Work out how much space the board gets, then size tiles to fit
-  const keyboard  = document.getElementById('keyboard');
-  const header    = document.querySelector('header');
-  const message   = document.getElementById('message');
-  const legend    = document.querySelector('.legend');
-
-  const kbH       = keyboard.offsetHeight;
-  const headerH   = header.offsetHeight;
-  const msgH      = message.offsetHeight;
-  const legendH   = legend.offsetHeight;
-  const padding   = 12 + 12 + 4 + 6 + 12; // various margins/paddings
-  const boardH    = h - headerH - msgH - legendH - kbH - padding;
-
-  // 6 rows, 5 gaps of 5px each
-  const tileSize  = Math.min(Math.floor((boardH - 5 * 5) / 6), Math.floor(window.innerWidth * 0.21), 68);
-  document.documentElement.style.setProperty('--tile-size', tileSize + 'px');
-}
-
-window.addEventListener('resize', resize);
-
-const WORDS = [
+const WORDS4 = [
   "SHIT","DAMN","HELL","CRAP","DICK","COCK","PISS","TITS","ARSE","SLUT",
-  "TWAT","PRICK","FRIG","DUMB","CUNT","HORE","CRUD","BRAT","BUNG","DRAT",
+  "TWAT","FRIG","DUMB","CUNT","HORE","CRUD","BRAT","BUNG","DRAT",
   "SHAT","SLAG","SKAG","SMEG","SPAZ","TURD","WANK","WHIZ","BUTT","FART",
   "CUSS","NUTS","SNOT","PUTZ","DITZ","GOON","HONK","HACK","JERK","CLOD",
   "FUCK","GUFF"
+];
+
+const WORDS5 = [
+  "BITCH","BALLS","PRICK","SHITE","TWATS","CUNTS","DICKS","ASSES","BOOBY",
+  "BOOBS","DUNCE","TWERP","SLAGS","TURDS","WANKS","FARTS","BUTTS","CRAPS",
+  "POOPS","KNOBS","TRAMP","SKANK","MORON","IDIOT","DWEEB","MINGE","FANNY",
+  "BELLEND","NIPPL","SLUTY","TARTS","BIMBO","DIMBO","NUMBY","DUMBO"
 ];
 
 const KB_ROWS = [
@@ -303,18 +283,53 @@ const KB_ROWS = [
   ["ENTER","Z","X","C","V","B","N","M","DEL"]
 ];
 
-let target, currentRow, currentCol, gameOver, guessedLetters;
+let target, wordLen, currentRow, currentCol, gameOver, guessedLetters;
 
-function pickWord() { return WORDS[Math.floor(Math.random() * WORDS.length)]; }
+function pickWord() {
+  const all = [...WORDS4, ...WORDS5];
+  const w = all[Math.floor(Math.random() * all.length)];
+  return w;
+}
+
+function resize() {
+  const h = window.innerHeight;
+  document.body.style.height = h + 'px';
+
+  const keyboard = document.getElementById('keyboard');
+  const header   = document.querySelector('header');
+  const message  = document.getElementById('message');
+  const legend   = document.querySelector('.legend');
+
+  const kbH      = keyboard.offsetHeight;
+  const headerH  = header.offsetHeight;
+  const msgH     = message.offsetHeight;
+  const legendH  = legend.offsetHeight;
+  const padding  = 12 + 12 + 4 + 6 + 12;
+  const boardH   = h - headerH - msgH - legendH - kbH - padding;
+
+  // 6 rows, 5 gaps
+  const maxByHeight = Math.floor((boardH - 5 * 5) / 6);
+  // fit wordLen tiles + gaps across screen width
+  const maxByWidth  = Math.floor((window.innerWidth - 12 - (wordLen - 1) * 5) / wordLen);
+  const tileSize    = Math.min(maxByHeight, maxByWidth, 68);
+  document.documentElement.style.setProperty('--tile-size', Math.max(tileSize, 32) + 'px');
+}
+
+window.addEventListener('resize', resize);
 
 function init() {
-  target = pickWord();
+  target   = pickWord();
+  wordLen  = target.length;
   currentRow = 0; currentCol = 0;
   gameOver = false; guessedLetters = {};
-  buildBoard(); buildKeyboard();
+
+  document.getElementById('subtitle').textContent =
+    `${wordLen}-letter word \u2022 6 tries`;
+
+  buildBoard();
+  buildKeyboard();
   setMessage("");
   document.getElementById("result-overlay").classList.remove("show");
-  // Size after board is in DOM
   requestAnimationFrame(resize);
 }
 
@@ -324,7 +339,7 @@ function buildBoard() {
   for (let r = 0; r < 6; r++) {
     const row = document.createElement("div");
     row.className = "row"; row.id = "row-" + r;
-    for (let c = 0; c < 4; c++) {
+    for (let c = 0; c < wordLen; c++) {
       const tile = document.createElement("div");
       tile.className = "tile"; tile.id = `tile-${r}-${c}`;
       row.appendChild(tile);
@@ -364,7 +379,7 @@ function handleKey(key) {
 }
 
 function addLetter(letter) {
-  if (currentCol >= 4) return;
+  if (currentCol >= wordLen) return;
   const tile = getTile(currentRow, currentCol);
   tile.textContent = letter; tile.classList.add("filled");
   currentCol++;
@@ -379,14 +394,28 @@ function deleteLetter() {
 
 function getCurrentGuess() {
   let w = "";
-  for (let c = 0; c < 4; c++) w += getTile(currentRow, c).textContent;
+  for (let c = 0; c < wordLen; c++) w += getTile(currentRow, c).textContent;
   return w;
 }
 
+function isValidGuess(guess) {
+  return (guess.length === 4 ? WORDS4 : WORDS5).includes(guess);
+}
+
 function submitGuess() {
-  if (currentCol < 4) { shakeRow(currentRow); setMessage("Not enough letters", true); setTimeout(() => setMessage(""), 1500); return; }
+  if (currentCol < wordLen) {
+    shakeRow(currentRow);
+    setMessage("Not enough letters", true);
+    setTimeout(() => setMessage(""), 1500);
+    return;
+  }
   const guess = getCurrentGuess();
-  if (!WORDS.includes(guess)) { shakeRow(currentRow); setMessage("Not in word list", true); setTimeout(() => setMessage(""), 1500); return; }
+  if (!isValidGuess(guess)) {
+    shakeRow(currentRow);
+    setMessage("Not in word list", true);
+    setTimeout(() => setMessage(""), 1500);
+    return;
+  }
   revealRow(currentRow, guess);
 }
 
@@ -410,16 +439,17 @@ function revealRow(row, guess) {
     if (guess === target) { gameOver = true; bounceRow(row); setTimeout(() => showResult(true, row + 1), 500); }
     else if (row >= 5)    { gameOver = true; setTimeout(() => showResult(false, 0), 400); }
     else { currentRow++; currentCol = 0; setMessage(""); }
-  }, 4 * 120 + 200);
+  }, wordLen * 120 + 200);
 }
 
 function evaluate(guess, target) {
-  const result = Array(4).fill("absent");
-  const ta = target.split(""), ga = guess.split(""), used = Array(4).fill(false);
-  for (let i = 0; i < 4; i++) if (ga[i] === ta[i]) { result[i] = "correct"; used[i] = true; ga[i] = null; }
-  for (let i = 0; i < 4; i++) {
+  const len = target.length;
+  const result = Array(len).fill("absent");
+  const ta = target.split(""), ga = guess.split(""), used = Array(len).fill(false);
+  for (let i = 0; i < len; i++) if (ga[i] === ta[i]) { result[i] = "correct"; used[i] = true; ga[i] = null; }
+  for (let i = 0; i < len; i++) {
     if (result[i] === "correct") continue;
-    for (let j = 0; j < 4; j++) if (!used[j] && ga[i] === ta[j]) { result[i] = "present"; used[j] = true; break; }
+    for (let j = 0; j < len; j++) if (!used[j] && ga[i] === ta[j]) { result[i] = "present"; used[j] = true; break; }
   }
   return result;
 }
@@ -432,7 +462,7 @@ function shakeRow(row) {
 }
 
 function bounceRow(row) {
-  for (let c = 0; c < 4; c++) setTimeout(() => {
+  for (let c = 0; c < wordLen; c++) setTimeout(() => {
     const tile = getTile(row, c);
     tile.classList.add("bounce");
     tile.addEventListener("animationend", () => tile.classList.remove("bounce"), { once: true });
